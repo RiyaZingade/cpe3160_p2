@@ -1,13 +1,22 @@
 #include "stm32l476xx.h"
 #include "timer.h"
 #include "dac.h"
+#include <math.h>
 
 #define SINE_POINTS 200
 
-uint16_t counter = 0;
+static uint16_t counter = 0;
 static uint16_t sine_table[SINE_POINTS];
 
-waveform_type curr_waveform = WAVEFORM_SQUARE; // square waveform required at startup
+volatile waveform_type curr_waveform = WAVEFORM_SQUARE; // square waveform required at startup
+
+volatile float curr_duty_cycle = 0.5;
+volatile int frequency_increment = 1;
+
+//step formula: step = frequency(desired) * waveform positions / frequency(interrupt) = f(desired) / 100
+//waveform positions will be 200 -- 200 data points we want to display 
+// frequency of interrupt is 20000 Hz
+
 
 
 void Error_Handler(void)
@@ -21,16 +30,13 @@ void Error_Handler(void)
   /* USER CODE END Error_Handler_Debug */
 }
 
-void sine_table_generator(){
+void sine_table_generator(void){
     for (uint16_t i = 0; i < SINE_POINTS; i++) {
 
         double angle = (2.0 * 3.141592653589793 * i) / SINE_POINTS;
-
         double voltage = 1.5 + 1.5 * sin(angle);
-
-        // TODO: Convert voltage into a 12-bit DAC code
         uint16_t code = voltage/3.3 * 4096;
-        // TODO: Store the result in sine_table[i]
+
         sine_table[i] = code;
     }
 }
@@ -39,8 +45,9 @@ uint16_t waveform_generator(waveform_type type, uint16_t count, float duty_cycle
 
     uint16_t code = 0;
 
+
     switch(type){
-        case WAVEFORM_SQUARE:
+        case WAVEFORM_SQUARE: {
             int first_half_range = 200 * duty_cycle; // this will be from 0 - low_range and the second part will be low_range + 1 to 199
             if(count < first_half_range){
                 code = DAC_HIGH_CODE;
@@ -49,7 +56,9 @@ uint16_t waveform_generator(waveform_type type, uint16_t count, float duty_cycle
             }
             //logic
             break;
-        case WAVEFORM_TRIANGLE:
+        }
+            
+        case WAVEFORM_TRIANGLE: {
             float slope = 37.24; //--> 3724 is the 3.0 voltage value in decimal format (practiced for midterm2) since DAC only takes digital values
                                 // whole point of the DIGITAL to ANALOG part
             if(count < 100){
@@ -57,7 +66,7 @@ uint16_t waveform_generator(waveform_type type, uint16_t count, float duty_cycle
             } else {
                 code = 3724*(200-count)/100; //7448 is double 3724 which we got by figuring out at count 100 we want code to be 3724
             }
-
+        }
             
             // logic
             break;
@@ -86,6 +95,8 @@ void TIMER_init(void){
 	// // counter restarts at 0 on each update event --> reaches 200 after 200 ticks which is 25% through period
 	// TIM2->CCR1 = 1600; // 25% of 800  = 200	
 
+    sine_table_generator();
+
 	TIM2->DIER|=TIM_DIER_UIE; // update event can interrupt -- counter reached 0/rollover
 	// TIM2->DIER |= TIM_DIER_CC1IE; // CCR1 match can interrupt -- counter reached 200
 	NVIC_EnableIRQ(TIM2_IRQn); //CPU accepts TIM2 interrupts
@@ -102,12 +113,10 @@ void TIM2_IRQHandler(void){
 
         // use sine_table[counter] value and if counter += 1 is 8 then reset counter to 0
         // DAC_write(sine_table[counter]);
-        counter += 1;
-        if(counter == 200){
-            counter = 0;
-        }
+        counter += frequency_increment;
+        counter = counter % 200;
         //depending on buttons clicked, change this line below
-        DAC_write(waveform_generator(curr_waveform, counter, 0));
+        DAC_write(waveform_generator(curr_waveform, counter, curr_duty_cycle));
 
 
     }

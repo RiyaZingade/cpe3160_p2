@@ -28,7 +28,7 @@
 #define COL2 5		// PC5
 #define COL3 6		// PC6
 
-void KEYPAD_Init(void);
+void KEYPAD_init(void);
 int8_t KEYPAD_getKey(void);
 
 #endif

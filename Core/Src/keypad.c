@@ -14,7 +14,7 @@ static const char keys[4][3] = {
     {'*','0','#'}
 };
 
- void KEYPAD_Init() {
+ void KEYPAD_init() {
     // turns on clock to GPIO bank C
 	RCC->AHB2ENR |= (RCC_AHB2ENR_GPIOCEN);
 

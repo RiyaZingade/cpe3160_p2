@@ -56,7 +56,7 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
 
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_0) != HAL_OK)
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_1) != HAL_OK)
   {
     Error_Handler();
   }
@@ -65,7 +65,7 @@ void SystemClock_Config(void)
 int main(void)
 {
 	HAL_Init();
-	// SystemClock_Config();
+	SystemClock_Config();
 	RCC->AHB2ENR |= (RCC_AHB2ENR_GPIOAEN); // Enable GPIOA clock
 	RCC->APB2ENR |= (RCC_APB2ENR_SPI1EN); //enable SPI clock 
 	
@@ -76,6 +76,44 @@ int main(void)
 
 
 	while(1) {
+
+    int8_t key = KEYPAD_getKey();
+
+    if (key != -1) { // keypress detected
+				  while (KEYPAD_getKey() != -1) {} // wait until keypad is released before continuing
+					HAL_Delay(50);
+		}
+
+    if((key >= '1') && (key <= '5')){
+      frequency_increment = key - '0';
+    }
+
+    if(key == '6'){
+      //sine waveform
+      curr_waveform = WAVEFORM_SINE;
+    } else if (key == '7'){
+      curr_waveform = WAVEFORM_TRIANGLE;
+    } else if (key == '8'){
+      curr_waveform = WAVEFORM_SAWTOOTH;
+    } else if (key == '9'){
+      curr_waveform = WAVEFORM_SQUARE;
+    }
+
+    if(curr_waveform == WAVEFORM_SQUARE){
+      if(key == '*'){
+        if(curr_duty_cycle > 0.1){
+          curr_duty_cycle -= 0.1;
+        }
+      } else if (key == '#'){
+        if(curr_duty_cycle < 0.9){
+          curr_duty_cycle += 0.1;
+        }
+      } else if(key == '0'){
+          curr_duty_cycle = 0.5;
+      }
+    }
+
+    
 
 	}
 

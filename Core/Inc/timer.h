@@ -15,6 +15,8 @@
 #define DAC_HIGH_CODE 3724U
 #define DAC_LOW_CODE  0U
 
+extern volatile float curr_duty_cycle;
+extern volatile int frequency_increment;
 
 
 typedef enum{
