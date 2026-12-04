@@ -101,7 +101,7 @@ int main(void)
 
     if(curr_waveform == WAVEFORM_SQUARE){
       if(key == '*'){
-        if(curr_duty_cycle > 0.1){
+        if(curr_duty_cycle > 0.2){
           curr_duty_cycle -= 0.1;
         }
       } else if (key == '#'){

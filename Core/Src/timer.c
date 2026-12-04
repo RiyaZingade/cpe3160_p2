@@ -2,11 +2,12 @@
 #include "timer.h"
 #include "dac.h"
 #include <math.h>
+#include <stdio.h>
 
-#define SINE_POINTS 200
+#define WAVE_POINTS 300
 
 static uint16_t counter = 0;
-static uint16_t sine_table[SINE_POINTS];
+static uint16_t sine_table[WAVE_POINTS];
 
 volatile waveform_type curr_waveform = WAVEFORM_SQUARE; // square waveform required at startup
 
@@ -31,9 +32,9 @@ void Error_Handler(void)
 }
 
 void sine_table_generator(void){
-    for (uint16_t i = 0; i < SINE_POINTS; i++) {
+    for (uint16_t i = 0; i < WAVE_POINTS; i++) {
 
-        double angle = (2.0 * 3.141592653589793 * i) / SINE_POINTS;
+        double angle = (2.0 * 3.141592653589793 * i) / WAVE_POINTS;
         double voltage = 1.5 + 1.5 * sin(angle);
         uint16_t code = voltage/3.3 * 4096;
 
@@ -48,7 +49,7 @@ uint16_t waveform_generator(waveform_type type, uint16_t count, float duty_cycle
 
     switch(type){
         case WAVEFORM_SQUARE: {
-            int first_half_range = 200 * duty_cycle; // this will be from 0 - low_range and the second part will be low_range + 1 to 199
+            int first_half_range = WAVE_POINTS * duty_cycle; // this will be from 0 - low_range and the second part will be low_range + 1 to 199
             if(count < first_half_range){
                 code = DAC_HIGH_CODE;
             } else {
@@ -64,14 +65,14 @@ uint16_t waveform_generator(waveform_type type, uint16_t count, float duty_cycle
             if(count < 100){
                 code = slope * count;
             } else {
-                code = 3724*(200-count)/100; //7448 is double 3724 which we got by figuring out at count 100 we want code to be 3724
+                code = 3724*(WAVE_POINTS-count)/100; //7448 is double 3724 which we got by figuring out at count 100 we want code to be 3724
             }
         }
             
             // logic
             break;
         case WAVEFORM_SAWTOOTH:
-            code = (3724UL * count)/200U;
+            code = (3724UL * count)/WAVE_POINTS;
             break;
         case WAVEFORM_SINE:
             code = sine_table[count];
@@ -90,7 +91,7 @@ void TIMER_init(void){
 	TIM2->PSC=0; //we want 5kHz wave with 4MHz input --- means divide by 1 so the timer runs at the full 4mHz
 
 	// ARR is counts needed per period --> timer counts = 32000000 * 0.00005 = 1600
-	TIM2->ARR = 1600-1; // 1599 since counter goes from 0 to 1599 which is 1600 counts
+	TIM2->ARR = 1067-1; // 1599 since counter goes from 0 to 1599 which is 1600 counts
 
 	// // counter restarts at 0 on each update event --> reaches 200 after 200 ticks which is 25% through period
 	// TIM2->CCR1 = 1600; // 25% of 800  = 200	
@@ -114,7 +115,8 @@ void TIM2_IRQHandler(void){
         // use sine_table[counter] value and if counter += 1 is 8 then reset counter to 0
         // DAC_write(sine_table[counter]);
         counter += frequency_increment;
-        counter = counter % 200;
+        // printf("%d", frequency_increment);
+        counter = counter % WAVE_POINTS;
         //depending on buttons clicked, change this line below
         DAC_write(waveform_generator(curr_waveform, counter, curr_duty_cycle));
 
